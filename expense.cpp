@@ -178,39 +178,49 @@ class Expense{
         }
 
         // Load from file (static method)
-        static void loadFromFile(const std::string& filename, std::vector<Expense>& list) {
-            std::ifstream inFile(filename);
+        static void loadFromFile(const string& filename, vector<Expense*>& list) {
 
-            if(!inFile) {
-                std::cout << "No existing data file found.\n";
-                return;
+    std::ifstream inFile(filename);
+    if(!inFile){
+        cout << "No previous data.\n";
+        return;
+    }
+
+    string line;
+    while(getline(inFile, line)){
+
+        try{
+            std::vector<string> tokens;
+            size_t pos = 0;
+
+            while((pos = line.find('|')) != string::npos){
+                tokens.push_back(line.substr(0, pos));
+                line.erase(0, pos + 1);
+            }
+            tokens.push_back(line);
+
+            if(tokens[0] == "N"){ // Normal
+                list.push_back(new Expense(
+                    stof(tokens[2]),
+                    tokens[3],
+                    tokens[4],
+                    tokens[5]
+                ));
+            }
+            else if(tokens[0] == "R"){ // Recurring
+                list.push_back(new RecurringExpense(
+                    stof(tokens[2]),
+                    tokens[3],
+                    tokens[4],
+                    tokens[6]
+                ));
             }
 
-            std::string line;
-            while(std::getline(inFile, line)) {
-                try {
-                    size_t pos1 = line.find('|');
-                    size_t pos2 = line.find('|', pos1 + 1);
-                    size_t pos3 = line.find('|', pos2 + 1);
-                    size_t pos4 = line.find('|', pos3 + 1);
-
-                    if(pos1 == std::string::npos || pos2 == std::string::npos || pos3 == std::string::npos || pos4 == std::string::npos) {
-                        continue;
-                    }
-
-                    Expense exp;
-                    exp.expense_id = std::stoi(line.substr(0, pos1));
-                    exp.amount = std::stof(line.substr(pos1 + 1, pos2 - pos1 - 1));
-                    exp.category = line.substr(pos2 + 1, pos3 - pos2 - 1);
-                    exp.description = line.substr(pos3 + 1, pos4 - pos3 - 1);
-                    exp.date = line.substr(pos4 + 1);
-
-                    list.push_back(exp);
-                } catch (...) {
-                    std::cout << "Skipping invalid line in file.\n";
-                }
-            }
+        } catch(...) {
+            cout << "Skipping invalid line.\n";
         }
+    }
+}
 
         ~Expense() = default;
 };
@@ -476,11 +486,27 @@ int main() {
                 ofstream outFile(filename, ios::trunc);
                 if(outFile.is_open()) {
                     for(const auto &exp : expenseList){
-                        outFile << exp->getExpenseId() << "|"
-                                << exp->getAmount() << "|"
-                                << exp->getCategory() << "|"
-                                << exp->getDescription() << "|"
-                                << exp->getDate() << endl;
+                    // Check if RecurringExpense
+                        RecurringExpense* rec = dynamic_cast<RecurringExpense*>(exp);
+
+                        if(rec){
+                            outFile << "R|"
+                                    << exp->getExpenseId() << "|"
+                                    << exp->getAmount() << "|"
+                                    << exp->getCategory() << "|"
+                                    << exp->getDescription() << "|"
+                                    << exp->getDate() << "|"
+                                    << rec->getFrequency()
+                                    << endl;
+                        } else {
+                            outFile << "N|"
+                                    << exp->getExpenseId() << "|"
+                                    << exp->getAmount() << "|"
+                                    << exp->getCategory() << "|"
+                                    << exp->getDescription() << "|"
+                                    << exp->getDate()
+                                    << endl;
+                        }
                     }
                     outFile.close();
                     cout << "Data saved to " << filename << endl;
